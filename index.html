@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timmy's Kanban Board</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+        .header {
+            padding: 20px 30px;
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { font-size: 1.5rem; font-weight: 600; }
+        .header-controls { display: flex; gap: 10px; }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+        .btn-primary { background: #e94560; color: white; }
+        .btn-primary:hover { background: #ff6b6b; transform: translateY(-2px); }
+        .btn-secondary { background: rgba(255,255,255,0.1); color: white; }
+        .btn-secondary:hover { background: rgba(255,255,255,0.2); }
+        .btn-danger { background: #dc3545; color: white; }
+        
+        .board {
+            display: flex;
+            gap: 20px;
+            padding: 30px;
+            overflow-x: auto;
+            min-height: calc(100vh - 80px);
+        }
+        .column {
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            min-width: 300px;
+            max-width: 300px;
+            display: flex;
+            flex-direction: column;
+        }
+        .column-header {
+            padding: 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .column-title { font-weight: 600; font-size: 1rem; }
+        .column-count {
+            background: rgba(255,255,255,0.1);
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+        }
+        .column-header .btn {
+            padding: 4px 8px;
+            font-size: 0.8rem;
+        }
+        .cards {
+            padding: 12px;
+            flex: 1;
+            overflow-y: auto;
+            min-height: 200px;
+        }
+        .card {
+            background: rgba(255,255,255,0.08);
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 10px;
+            cursor: grab;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        .card:hover {
+            background: rgba(255,255,255,0.12);
+            border-color: rgba(255,255,255,0.2);
+            transform: translateY(-2px);
+        }
+        .card.dragging { opacity: 0.5; cursor: grabbing; }
+        .card-title { font-size: 0.95rem; margin-bottom: 8px; line-height: 1.4; }
+        .card-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.75rem;
+            color: rgba(255,255,255,0.6);
+        }
+        .card-tag {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+        }
+        .tag-job { background: #e94560; }
+        .tag-skill { background: #0fb9b1; }
+        .tag-project { background: #575fcf; }
+        .tag-fun { background: #ffa801; }
+        .tag-other { background: #808e9b; }
+        .card-delete {
+            opacity: 0;
+            background: none;
+            border: none;
+            color: #dc3545;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: opacity 0.2s;
+        }
+        .card:hover .card-delete { opacity: 1; }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background: #1a1a2e;
+            border-radius: 16px;
+            padding: 30px;
+            width: 90%;
+            max-width: 450px;
+        }
+        .modal h2 { margin-bottom: 20px; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; margin-bottom: 6px; font-size: 0.9rem; color: rgba(255,255,255,0.8); }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            background: rgba(255,255,255,0.05);
+            color: white;
+            font-size: 1rem;
+        }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #e94560;
+        }
+        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: rgba(255,255,255,0.4);
+        }
+        .empty-state p { margin-top: 10px; font-size: 0.9rem; }
+        
+        @media (max-width: 768px) {
+            .board { flex-direction: column; padding: 20px; }
+            .column { max-width: 100%; min-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📌 Timmy's Kanban</h1>
+        <div class="header-controls">
+            <button class="btn btn-secondary" onclick="exportData()">💾 Export</button>
+            <button class="btn btn-secondary" onclick="importData()">📁 Import</button>
+            <button class="btn btn-primary" onclick="openModal()">+ Add Card</button>
+        </div>
+    </div>
+    
+    <div class="board" id="board">
+        <!-- Columns will be rendered here -->
+    </div>
+    
+    <!-- Add Card Modal -->
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <h2>Add New Card</h2>
+            <div class="form-group">
+                <label>Title</label>
+                <input type="text" id="cardTitle" placeholder="What needs to be done?">
+            </div>
+            <div class="form-group">
+                <label>Description (optional)</label>
+                <textarea id="cardDesc" rows="3" placeholder="Add details..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>Tag</label>
+                <select id="cardTag">
+                    <option value="job">💼 Job Search</option>
+                    <option value="skill">📚 Skill Building</option>
+                    <option value="project">🛠️ Project</option>
+                    <option value="fun">🎮 Fun/Hobby</option>
+                    <option value="other">📌 Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Due Date (optional)</label>
+                <input type="date" id="cardDue">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="addCard()">Add Card</button>
+            </div>
+        </div>
+    </div>
+    
+    <input type="file" id="fileInput" style="display:none" accept=".json">
+    
+    <script>
+        const COLUMNS = [
+            { id: 'backlog', title: '📥 Backlog', color: '#808e9b' },
+            { id: 'todo', title: '📋 To Do', color: '#575fcf' },
+            { id: 'doing', title: '🔥 Doing', color: '#ffa801' },
+            { id: 'done', title: '✅ Done', color: '#0fb9b1' }
+        ];
+        
+        let cards = [];
+        let draggedCard = null;
+        
+        // Load from localStorage
+        function loadData() {
+            const saved = localStorage.getItem('timmy-kanban');
+            if (saved) {
+                cards = JSON.parse(saved);
+            } else {
+                // Default cards
+                cards = [
+                    { id: 1, title: 'Update GitHub profile for job search', tag: 'job', column: 'todo', desc: 'Add MMM projects, LinkedIn links', due: '' },
+                    { id: 2, title: 'Practice LeetCode: 3 problems/week', tag: 'skill', column: 'backlog', desc: 'Focus on SQL and analytics', due: '' },
+                    { id: 3, title: 'Read Bayesian MMM paper', tag: 'skill', column: 'backlog', desc: 'Understanding priors', due: '' },
+                    { id: 4, title: 'Boxing session', tag: 'fun', column: 'doing', desc: 'Tue/Thu/Sat', due: '' },
+                    { id: 5, title: 'Finish Gunpla MG RX-78-2', tag: 'fun', column: 'backlog', desc: 'Matte coat finish', due: '' }
+                ];
+            }
+            renderBoard();
+        }
+        
+        function saveData() {
+            localStorage.setItem('timmy-kanban', JSON.stringify(cards));
+        }
+        
+        function renderBoard() {
+            const board = document.getElementById('board');
+            board.innerHTML = '';
+            
+            COLUMNS.forEach(col => {
+                const colCards = cards.filter(c => c.column === col.id);
+                
+                const column = document.createElement('div');
+                column.className = 'column';
+                column.innerHTML = `
+                    <div class="column-header">
+                        <span class="column-title">${col.title}</span>
+                        <span class="column-count">${colCards.length}</span>
+                    </div>
+                    <div class="cards" id="${col.id}" ondrop="drop(event, '${col.id}')" ondragover="dragOver(event)">
+                        ${colCards.length === 0 ? '<div class="empty-state"><p>No cards yet</p></div>' : ''}
+                    </div>
+                `;
+                
+                colCards.forEach(card => {
+                    const cardEl = document.createElement('div');
+                    cardEl.className = 'card';
+                    cardEl.draggable = true;
+                    cardEl.ondragstart = (e) => dragStart(e, card.id);
+                    cardEl.ondragend = dragEnd;
+                    cardEl.innerHTML = `
+                        <div class="card-title">${card.title}</div>
+                        ${card.desc ? `<div style="font-size:0.8rem;color:rgba(255,255,255,0.5);margin-bottom:8px;">${card.desc}</div>` : ''}
+                        <div class="card-meta">
+                            <span class="card-tag tag-${card.tag}">${getTagLabel(card.tag)}</span>
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                ${card.due ? `<span>📅 ${formatDate(card.due)}</span>` : ''}
+                                <button class="card-delete" onclick="deleteCard(${card.id})">×</button>
+                            </div>
+                        </div>
+                    `;
+                    column.querySelector('.cards').appendChild(cardEl);
+                });
+                
+                board.appendChild(column);
+            });
+        }
+        
+        function getTagLabel(tag) {
+            const labels = { job: '💼 Job', skill: '📚 Skill', project: '🛠️ Project', fun: '🎮 Fun', other: '📌 Other' };
+            return labels[tag] || tag;
+        }
+        
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        }
+        
+        function dragStart(e, cardId) {
+            draggedCard = cardId;
+            e.target.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+        
+        function dragEnd(e) {
+            e.target.classList.remove('dragging');
+            draggedCard = null;
+        }
+        
+        function dragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+        }
+        
+        function drop(e, columnId) {
+            e.preventDefault();
+            if (draggedCard) {
+                const card = cards.find(c => c.id === draggedCard);
+                if (card) {
+                    card.column = columnId;
+                    saveData();
+                    renderBoard();
+                }
+            }
+        }
+        
+        function openModal() {
+            document.getElementById('modal').classList.add('active');
+            document.getElementById('cardTitle').focus();
+        }
+        
+        function closeModal() {
+            document.getElementById('modal').classList.remove('active');
+            document.getElementById('cardTitle').value = '';
+            document.getElementById('cardDesc').value = '';
+            document.getElementById('cardDue').value = '';
+        }
+        
+        function addCard() {
+            const title = document.getElementById('cardTitle').value.trim();
+            if (!title) return;
+            
+            const newCard = {
+                id: Date.now(),
+                title: title,
+                desc: document.getElementById('cardDesc').value.trim(),
+                tag: document.getElementById('cardTag').value,
+                column: 'backlog',
+                due: document.getElementById('cardDue').value
+            };
+            
+            cards.push(newCard);
+            saveData();
+            renderBoard();
+            closeModal();
+        }
+        
+        function deleteCard(id) {
+            if (confirm('Delete this card?')) {
+                cards = cards.filter(c => c.id !== id);
+                saveData();
+                renderBoard();
+            }
+        }
+        
+        function exportData() {
+            const dataStr = JSON.stringify(cards, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'kanban-backup.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+        
+        function importData() {
+            document.getElementById('fileInput').click();
+        }
+        
+        document.getElementById('fileInput').onchange = function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        cards = JSON.parse(e.target.result);
+                        saveData();
+                        renderBoard();
+                        alert('Import successful!');
+                    } catch (err) {
+                        alert('Invalid file format');
+                    }
+                };
+                reader.readAsText(file);
+            }
+        };
+        
+        // Enter key to submit
+        document.getElementById('cardTitle').onkeypress = function(e) {
+            if (e.key === 'Enter') addCard();
+        };
+        
+        // Close modal on escape
+        document.onkeydown = function(e) {
+            if (e.key === 'Escape') closeModal();
+        };
+        
+        // Initialize
+        loadData();
+    </script>
+</body>
+</html>
